@@ -155,7 +155,7 @@ export function MobileDashboard({
   const rowStyle =
     "flex w-full min-h-[66px] items-center gap-2 py-2.5 text-left active:bg-slate-50";
   return (
-    <div className="mobile-dashboard bg-white text-[#102b40]">
+    <div data-nosnippet="" className="mobile-dashboard bg-white text-[#102b40]">
       <header
         className={cn(
           "flex items-center gap-2.5 bg-[#102f46] px-4 py-3.5 text-white",
@@ -524,6 +524,13 @@ function MapKey() {
         Caltrans Districts 3 and 10 are checked every minute while the page is visible. Times are
         Pacific. Follow signs and checkpoint instructions.
       </p>
+      <Link
+        prefetch={false}
+        href="/chain-requirements"
+        className="block py-2 font-semibold text-sky-900 underline"
+      >
+        Compare R-1, R-2 and R-3 rules
+      </Link>
       <a
         href="https://dot.ca.gov/travel/winter-driving-tips/chain-controls"
         className="block py-2 font-semibold text-sky-900 underline"

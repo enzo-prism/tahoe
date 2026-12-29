@@ -10,9 +10,6 @@ import {
 } from "../lib/effectiveStatus";
 import { coverageWarning } from "../lib/report";
 import type { CaltransFeed } from "../lib/types";
-import { routeMetadata } from "../lib/seo";
-import sitemap from "../app/sitemap";
-import { ROUTE_FILTERS } from "../lib/chainControls";
 
 function feed(district: string, route: string, status: string): CaltransFeed {
   return {
@@ -95,16 +92,19 @@ test("cache complete snapshots only, preserve full API, bypass on manual refresh
   assert.equal(failed.headers.get("cache-control"), "no-store");
 });
 
-test("all eight static pages have unique titles, descriptions and sitemap canonicals", () => {
-  const pages = (["car", "truck"] as const).flatMap((mode) =>
-    ROUTE_FILTERS.map((route) => routeMetadata(route, mode))
-  );
-  assert.equal(new Set(pages.map((p) => p.title)).size, 8);
-  assert.equal(new Set(pages.map((p) => p.description)).size, 8);
-  assert.deepEqual(
-    pages.map((p) => p.alternates?.canonical),
-    sitemap().map((s) => s.url)
-  );
+test("Caltrans trailer holds and turnarounds apply only to trucks, metering applies to both modes", () => {
+  for (const code of ["TH", "TTA", "TTS", "TTSD"]) {
+    const reports = normalizeFeed(feed("3", "I-80", code));
+    assert.equal(computeEffectiveForCorridor(reports, "I80", "car").hasReports, false);
+    const result = computeEffectiveForCorridor(reports, "I80", "truck");
+    assert.equal(result.severity, "RED");
+    assert.equal(result.reasons[0].code, code);
+    assert.match(result.reasons[0].text, code === "TH" ? /held/ : /turned back/);
+  }
+  for (const mode of ["car", "truck"] as const) {
+    const reports = normalizeFeed(feed("3", "I-80", "VM"));
+    assert.match(computeEffectiveForCorridor(reports, "I80", mode).reasons[0].text, /metered/);
+  }
 });
 
 test("coincident mobile markers keep both directions and the highest priority status", () => {

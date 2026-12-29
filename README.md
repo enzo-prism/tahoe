@@ -6,6 +6,13 @@ A number on the phone map counts nearby reports across locations and directions.
 
 A color describes the most serious reported restriction for that corridor and vehicle. A red warning can mean a closure, a hold, an escort or another major restriction. Read the checkpoint notes. Dashed lines indicate approximate corridors. Always check [Caltrans QuickMap](https://quickmap.dot.ca.gov/) and follow posted instructions.
 
+## Driver guides
+
+- [California chain requirements](https://chain-map.live/chain-requirements) compares R-1 through R-3, AWD and 4WD, towing and truck restrictions.
+- [How the map works](https://chain-map.live/about) explains coverage, update times and missing reports.
+
+Both guides and the route questions below each map work without JavaScript. Live reports require JavaScript. For an individual highway, the route guide also links directly to its Caltrans road report.
+
 ## Run locally
 
 Use Node.js 24 and npm. Copy `.env.example` to `.env.local` and configure the public MapTiler key to see street tiles. The dashboard, schematic lines and report list still work without it.

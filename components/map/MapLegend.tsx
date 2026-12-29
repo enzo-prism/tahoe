@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function MapLegend() {
   return (
     <details className="rounded-lg border bg-white p-3 text-sm text-slate-700">
@@ -39,6 +41,13 @@ export function MapLegend() {
           </div>
         ))}
       </dl>
+      <Link
+        prefetch={false}
+        className="mt-3 inline-block text-sky-800 underline"
+        href="/chain-requirements"
+      >
+        Compare R-1, R-2 and R-3 rules
+      </Link>
     </details>
   );
 }

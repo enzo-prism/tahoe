@@ -67,9 +67,9 @@ const SEVERITY_RANK: Record<Severity, number> = {
   RED: 3
 };
 
-const PASSENGER_CODES = new Set(["R-1", "R-2", "R-3", "RC", "HT", "ESC", "TTA"]);
+const PASSENGER_CODES = new Set(["R-1", "R-2", "R-3", "RC", "HT", "ESC", "VM"]);
 
-const TRUCK_ONLY_CODES = new Set(["TS", "TTSD", "MAX", "MIN", "TRUCK"]);
+const TRUCK_ONLY_CODES = new Set(["TS", "TH", "TTA", "TTS", "TTSD", "MAX", "MIN", "TRUCK"]);
 
 const STATUS_TEXT: Record<string, string> = {
   "R-0": "No chain controls reported",
@@ -79,8 +79,11 @@ const STATUS_TEXT: Record<string, string> = {
   RC: "Road closed",
   HT: "Traffic held at checkpoint",
   ESC: "CHP escorting traffic",
-  TTA: "Temporary traffic alert",
-  TS: "Truck checkpoint",
+  VM: "Traffic metered at checkpoint",
+  TH: "Truck-trailer combinations held",
+  TTA: "All truck-trailer combinations turned back",
+  TTS: "Single-drive-axle trucks pulling a trailer turned back",
+  TS: "Truck chain screening",
   TTSD: "Single-drive-axle trucks pulling doubles turned back",
   MAX: "Truck chains: maximum required",
   MIN: "Truck chains: minimum required",
@@ -150,7 +153,7 @@ export function getStatusCode(status?: string | null): string {
   if (/\bTTA\b/.test(raw)) {
     return "TTA";
   }
-  if (raw === "TTSD") return "TTSD";
+  if (raw === "TH" || raw === "TTS" || raw === "TTSD" || raw === "VM") return raw;
   if (/\bTS\b/.test(raw)) {
     return "TS";
   }
@@ -181,7 +184,7 @@ export function severityForCode(code: string, mode: VehicleMode): Severity {
   if (normalized === "R-3") {
     return "RED";
   }
-  if (normalized === "RC" || normalized === "HT" || normalized === "ESC" || normalized === "TTA") {
+  if (normalized === "RC" || normalized === "HT" || normalized === "ESC" || normalized === "VM") {
     return "RED";
   }
 

@@ -149,7 +149,7 @@ export default function ChainControlPage({ children }: { children: React.ReactNo
       )}
       <div className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-8 sm:py-8">
         {viewport !== "mobile" && (
-          <div className="desktop-dashboard space-y-5">
+          <div data-nosnippet="" className="desktop-dashboard space-y-5">
             <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-sky-800">
@@ -417,6 +417,8 @@ export default function ChainControlPage({ children }: { children: React.ReactNo
           </div>
         )}
         <noscript>
+          <style>{".mobile-dashboard, .desktop-dashboard { display: none }"}</style>
+          <p className="text-xl font-semibold">{routeHeading(route, mode)}</p>
           Enable JavaScript to view current reports or check{" "}
           <a className="underline" href="https://roads.dot.ca.gov/">
             Caltrans road conditions

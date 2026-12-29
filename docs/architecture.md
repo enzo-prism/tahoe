@@ -16,10 +16,16 @@ The Node route handler reads both Caltrans districts concurrently with independe
 
 ## Rendering and search
 
-`lib/effectiveStatus.ts` handles passenger and truck rules, deduplication and sorting. Truck mode adds truck screening, MIN, MAX and TTSD. Optional gray truck markers on the car map do not change car severity. Severe reports without valid coordinates remain available in the unmapped panel and Summary.
+`lib/effectiveStatus.ts` handles passenger and truck rules, deduplication and sorting. Truck mode adds screening (TS), MIN and MAX configurations, truck-trailer holds (TH) and turnarounds (TTA, TTS and TTSD). VM indicates metered traffic in both modes. See the [Caltrans status chart](https://cwwp2.dot.ca.gov/documentation/cc/cc-chart.html). Optional gray truck markers on the car map do not change car severity. Severe reports without valid coordinates remain available in the unmapped panel and Summary.
 
 Leaflet loads only on the client. The initial bounds use reported alerts, falling back to schematic corridor geometry. Refresh preserves pan and zoom in interactive maps. On desktop, Summary and detail code load on demand. The report table starts with 24 entries and searches the entire filtered set.
 
 The phone view reuses the shared report, route URL and severity rules. The compact map fits again on resize and refresh. At each zoom, nearby reports share a 44-pixel target anchored at the highest-priority point. The selected direction filters both the route list and map. Unknown directions remain visible. When a new report arrives, open details resolve against current point IDs.
 
-`lib/routes.ts`, `lib/routePaths.ts` and `lib/seo.ts` supply route content, URL mapping and metadata. The sitemap uses those same paths. It omits synthetic update dates. Each guide includes direct links, WebPage structured data and official references. The shared social image at `/share` contains no traffic status that could expire in a social cache.
+## Search and answer engines
+
+The eight maps and two reference guides are the ten canonical pages. `lib/routes.ts` supplies the dashboard labels. `lib/guides.ts` holds the server-rendered questions, route descriptions and Caltrans sources. The two guides sit outside the dashboard layout so reading them starts no district requests. Each map links to the official road lookup for its highway and offers a phone fallback.
+
+`lib/seo.ts` builds metadata and the shared map directory from the route and vehicle combinations. The sitemap and the optional Markdown directory at `/llms.txt` use those same paths and the guide registry. Robots rules allow public pages and exclude the API. `PageContext` renders a WebPage or AboutPage with a stable WebSite identifier, linked sources and breadcrumbs matching the visible trail on secondary pages.
+
+Keep live orders, timestamps and summaries out of static titles, descriptions, JSON-LD, social images and guide copy. The dashboard uses `data-nosnippet` to discourage reuse of transient text by supporting crawlers. The no-script view hides pending controls and keeps directions, rules and official links accessible. A saved snippet cannot confirm current travel conditions.

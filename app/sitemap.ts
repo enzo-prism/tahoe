@@ -1,12 +1,7 @@
 import type { MetadataRoute } from "next";
-import { ROUTE_FILTERS } from "@/lib/chainControls";
-import { getPathForState } from "@/lib/routePaths";
-import { getSiteUrl } from "@/lib/site";
+import { guides } from "@/lib/guides";
+import { absoluteUrl, routePages } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return (["car", "truck"] as const).flatMap((mode) =>
-    ROUTE_FILTERS.map((route) => ({
-      url: new URL(getPathForState(route, mode), getSiteUrl()).href
-    }))
-  );
+  return [...routePages, ...Object.values(guides)].map(({ path }) => ({ url: absoluteUrl(path) }));
 }
