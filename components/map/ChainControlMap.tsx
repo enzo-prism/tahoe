@@ -1,251 +1,158 @@
 "use client";
 
-import * as React from "react";
-import Map, {
-  Layer,
-  Marker,
-  NavigationControl,
-  Popup,
-  Source,
-  type MapRef
-} from "@vis.gl/react-maplibre";
-import maplibregl from "maplibre-gl";
-
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
 import type { ChainControlPoint, CorridorKey } from "@/lib/types";
-import type { RouteFilter } from "@/lib/chainControls";
-import { formatDirection, formatTimestamp, hasValidCoords } from "@/lib/chainControls";
+import { hasValidCoords, type RouteFilter } from "@/lib/chainControls";
 import {
-  type Severity,
-  type VehicleMode,
   getPointCode,
   getPointSeverity,
-  getPointStatusLabel,
-  getSeverityLabel,
-  isTruckOnly
+  isTruckOnly,
+  type Severity,
+  type VehicleMode
 } from "@/lib/effectiveStatus";
-import { DEFAULT_BOUNDS, getBoundsFromPoints } from "@/lib/mapUtils";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import corridorGeoJson from "@/data/corridors.json";
+import corridors from "@/data/corridors.json";
 
-const MARKER_CLASSES = {
-  GREEN: "bg-emerald-500 border-emerald-700",
-  YELLOW: "bg-yellow-400 border-yellow-700",
-  ORANGE: "bg-orange-500 border-orange-700",
-  RED: "bg-red-500 border-red-700",
-  TRUCK: "bg-slate-400 border-slate-600"
-};
-
-const POPUP_BADGE_CLASSES = {
-  GREEN: "border-emerald-200 bg-emerald-100 text-emerald-900",
-  YELLOW: "border-yellow-200 bg-yellow-100 text-yellow-900",
-  ORANGE: "border-orange-200 bg-orange-100 text-orange-900",
-  RED: "border-red-200 bg-red-100 text-red-900",
-  TRUCK: "border-slate-200 bg-slate-100 text-slate-900"
-};
-
-interface ChainControlMapProps {
-  points: ChainControlPoint[];
-  selectedPoint: ChainControlPoint | null;
-  onSelectPoint: (point: ChainControlPoint | null) => void;
-  fitKey: string;
-  mapStyleUrl: string;
-  corridorSeverities: Record<CorridorKey, Severity>;
-  routeFilter: RouteFilter;
-  vehicleMode: VehicleMode;
-}
-
-type CorridorFeatureCollection = {
-  type: "FeatureCollection";
-  features: Array<{
-    type: "Feature";
-    geometry: { type: "LineString"; coordinates: number[][] };
-    properties: { key: CorridorKey; name: string; severity?: Severity; isSelected?: boolean };
-  }>;
-};
-
-const SEVERITY_LINE_COLORS: Record<Severity, string> = {
-  GREEN: "#10b981",
+const colors = {
+  GREEN: "#059669",
   YELLOW: "#facc15",
   ORANGE: "#f97316",
-  RED: "#ef4444"
+  RED: "#dc2626",
+  TRUCK: "#64748b",
+  UNKNOWN: "#94a3b8"
 };
+
+interface MapProps {
+  points: ChainControlPoint[];
+  onSelectPoint: (point: ChainControlPoint) => void;
+  routeFilter: RouteFilter;
+  vehicleMode: VehicleMode;
+  corridorSeverities: Partial<Record<CorridorKey, Severity>>;
+}
 
 export function ChainControlMap({
   points,
-  selectedPoint,
   onSelectPoint,
-  fitKey,
-  mapStyleUrl,
-  corridorSeverities,
   routeFilter,
-  vehicleMode
-}: ChainControlMapProps) {
-  const mapRef = React.useRef<MapRef | null>(null);
-  const [mapReady, setMapReady] = React.useState(false);
-  const lastFitKey = React.useRef<string | null>(null);
+  vehicleMode,
+  corridorSeverities
+}: MapProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const fitted = useRef<string | null>(null);
+  const [tileError, setTileError] = useState(false);
 
-  const pointsWithCoords = React.useMemo(
-    () =>
-      points.filter(
-        (point): point is ChainControlPoint & { latitude: number; longitude: number } =>
-          hasValidCoords(point)
-      ),
-    [points]
-  );
+  useEffect(() => {
+    const element = host.current!;
+    const instance = L.map(element, {
+      scrollWheelZoom: true,
+      zoomControl: false,
+      minZoom: 5,
+      maxZoom: 18
+    });
+    map.current = instance;
+    L.control.zoom({ position: "topright" }).addTo(instance);
+    instance.attributionControl.setPrefix(false);
+    // Allow page scrolling until the visitor deliberately engages the map.
+    instance.scrollWheelZoom.disable();
+    instance.on("focus click", () => instance.scrollWheelZoom.enable());
+    instance.on("blur mouseout", () => instance.scrollWheelZoom.disable());
+    const key = process.env.NEXT_PUBLIC_MAPTILER_KEY?.trim();
+    if (key) {
+      L.tileLayer(
+        `https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}`,
+        {
+          attribution:
+            '<a href="https://www.maptiler.com/copyright/">© MapTiler</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+          maxZoom: 18,
+          keepBuffer: 1
+        }
+      )
+        .on("tileerror", () => setTileError(true))
+        .addTo(instance);
+    }
+    const observer = new ResizeObserver(() => instance.invalidateSize());
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      instance.remove();
+      fitted.current = null;
+      map.current = null;
+    };
+  }, []);
 
-  const corridorData = React.useMemo(() => {
-    const selectedKey: CorridorKey | null =
-      routeFilter === "I-80"
-        ? "I80"
-        : routeFilter === "US-50"
-          ? "US50"
-          : routeFilter === "SR-88"
-            ? "SR88"
-            : null;
+  useEffect(() => {
+    const instance = map.current!;
+    const overlay = L.layerGroup().addTo(instance);
+    const bounds = L.latLngBounds([]);
+    for (const feature of corridors.features) {
+      const { name, key } = feature.properties;
+      if (routeFilter !== "All" && routeFilter !== name) continue;
+      const coords = feature.geometry.coordinates.map(([lng, lat]) => L.latLng(lat, lng));
+      const severity = corridorSeverities[key as CorridorKey];
+      L.polyline(coords, {
+        color: colors[severity ?? "UNKNOWN"],
+        weight: 3,
+        dashArray: "6 6",
+        opacity: 0.75,
+        interactive: false
+      }).addTo(overlay);
+      if (!points.length) coords.forEach((coord) => bounds.extend(coord));
+    }
 
-    const base = corridorGeoJson as CorridorFeatureCollection;
-    return {
-      ...base,
-      features: base.features.map((feature) => {
-        const key = feature.properties.key;
-        return {
-          ...feature,
-          properties: {
-            ...feature.properties,
-            severity: corridorSeverities[key] ?? "GREEN",
-            isSelected: selectedKey ? key === selectedKey : false
-          }
-        };
+    const located = points.filter(hasValidCoords);
+    located.forEach((point) => bounds.extend([point.latitude, point.longitude]));
+    // Fit before mounting paths so Leaflet creates their interactive SVG elements immediately.
+    if (fitted.current !== routeFilter) {
+      const target = bounds.isValid() ? bounds : L.latLngBounds([37.7, -122.3], [39.5, -119.7]);
+      instance.fitBounds(target, { padding: [24, 36], maxZoom: 11, animate: false });
+      fitted.current = routeFilter;
+    }
+    // Mount high-priority alerts last so they remain clickable above advisories.
+    for (const point of located.reverse()) {
+      const code = getPointCode(point);
+      const tone =
+        vehicleMode === "car" && isTruckOnly(code) ? "TRUCK" : getPointSeverity(point, vehicleMode);
+      const position = L.latLng(point.latitude, point.longitude);
+
+      const marker = L.circleMarker(position, {
+        radius: 7,
+        weight: 1.5,
+        color: "#172554",
+        fillColor: colors[tone],
+        fillOpacity: 0.95
       })
-    } satisfies CorridorFeatureCollection;
-  }, [corridorSeverities, routeFilter]);
-
-  React.useEffect(() => {
-    if (!mapReady || !mapRef.current) {
-      return;
+        .addTo(overlay)
+        .on("click", () => onSelectPoint(point));
+      const icon = marker.getElement();
+      if (icon) {
+        icon.setAttribute("role", "button");
+        icon.setAttribute("tabindex", "0");
+        icon.setAttribute(
+          "aria-label",
+          `${point.route} ${point.direction} at ${point.locationName}, ${code}`
+        );
+        icon.addEventListener("keydown", (event) => {
+          if (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            onSelectPoint(point);
+          }
+        });
+      }
     }
-    if (lastFitKey.current === fitKey) {
-      return;
-    }
-
-    const bounds = getBoundsFromPoints(pointsWithCoords) ?? DEFAULT_BOUNDS;
-    mapRef.current.fitBounds(bounds, { padding: 80, duration: 700 });
-    lastFitKey.current = fitKey;
-  }, [fitKey, mapReady, pointsWithCoords]);
+    return () => {
+      overlay.remove();
+    };
+  }, [points, routeFilter, vehicleMode, corridorSeverities, onSelectPoint]);
 
   return (
-    <Map
-      ref={mapRef}
-      mapLib={maplibregl}
-      mapStyle={mapStyleUrl}
-      initialViewState={{ bounds: DEFAULT_BOUNDS, fitBoundsOptions: { padding: 80 } }}
-      onLoad={() => setMapReady(true)}
-      onClick={() => onSelectPoint(null)}
-      style={{ width: "100%", height: "100%" }}
-      reuseMaps
-    >
-      <NavigationControl position="bottom-right" showCompass={false} />
-
-      <Source id="corridors" type="geojson" data={corridorData}>
-        <Layer
-          id="corridor-lines"
-          type="line"
-          paint={{
-            "line-color": [
-              "match",
-              ["get", "severity"],
-              "GREEN",
-              SEVERITY_LINE_COLORS.GREEN,
-              "YELLOW",
-              SEVERITY_LINE_COLORS.YELLOW,
-              "ORANGE",
-              SEVERITY_LINE_COLORS.ORANGE,
-              "RED",
-              SEVERITY_LINE_COLORS.RED,
-              SEVERITY_LINE_COLORS.GREEN
-            ],
-            "line-width": [
-              "case",
-              ["boolean", ["get", "isSelected"], false],
-              5,
-              3
-            ],
-            "line-opacity": 0.8
-          }}
-        />
-      </Source>
-
-      {pointsWithCoords.map((point) => {
-        const statusCode = getPointCode(point);
-        const severity = getPointSeverity(point, vehicleMode);
-        const isTruckAdvisory = vehicleMode === "car" && isTruckOnly(statusCode);
-        const isSelected = selectedPoint?.index === point.index;
-        return (
-          <Marker
-            key={point.index}
-            longitude={point.longitude}
-            latitude={point.latitude}
-            onClick={(event) => {
-              event.originalEvent.stopPropagation();
-              onSelectPoint(point);
-            }}
-          >
-            <div
-              className={cn(
-                "h-3.5 w-3.5 rounded-full border-2 shadow-sm transition-transform",
-                isTruckAdvisory ? MARKER_CLASSES.TRUCK : MARKER_CLASSES[severity],
-                isSelected ? "scale-125 ring-2 ring-white/80" : null
-              )}
-            />
-          </Marker>
-        );
-      })}
-
-      {selectedPoint && selectedPoint.latitude !== null && selectedPoint.longitude !== null
-        ? (() => {
-            const statusCode = getPointCode(selectedPoint);
-            const severity = getPointSeverity(selectedPoint, vehicleMode);
-            const isTruckAdvisory = vehicleMode === "car" && isTruckOnly(statusCode);
-            const badgeLabel = isTruckAdvisory
-              ? "Truck advisory"
-              : getSeverityLabel(severity);
-            const badgeClass = isTruckAdvisory
-              ? POPUP_BADGE_CLASSES.TRUCK
-              : POPUP_BADGE_CLASSES[severity];
-
-            return (
-              <Popup
-                longitude={selectedPoint.longitude}
-                latitude={selectedPoint.latitude}
-                closeOnClick={false}
-                onClose={() => onSelectPoint(null)}
-                anchor="top"
-                offset={14}
-              >
-                <div className="space-y-1 text-xs">
-                  <Badge variant="outline" className={cn("text-[0.65rem]", badgeClass)}>
-                    {badgeLabel}
-                  </Badge>
-                  <p className="text-muted-foreground">
-                    {getPointStatusLabel(selectedPoint)}
-                  </p>
-                  <p className="text-[0.65rem] text-muted-foreground">Code: {statusCode}</p>
-                  <p className="font-medium text-foreground">
-                    {selectedPoint.route} {formatDirection(selectedPoint.direction)}
-                  </p>
-                  <p className="text-muted-foreground">{selectedPoint.locationName}</p>
-                  <p className="text-muted-foreground">
-                    Updated{" "}
-                    {formatTimestamp(
-                      selectedPoint.statusTimestamp ?? selectedPoint.recordTimestamp
-                    )}
-                  </p>
-                </div>
-              </Popup>
-            );
-          })()
-        : null}
-    </Map>
+    <>
+      <div ref={host} className="h-full w-full" role="region" aria-label="Chain control map" />
+      {(!process.env.NEXT_PUBLIC_MAPTILER_KEY || tileError) && (
+        <p className="absolute bottom-6 left-2 z-[1000] max-w-[85%] rounded bg-white p-2 text-xs">
+          Street tiles unavailable. See Summary for checkpoint locations.
+        </p>
+      )}
+    </>
   );
 }

@@ -8,12 +8,18 @@ import { formatTimestamp } from "@/lib/chainControls";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger
+} from "@/components/ui/accordion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface CorridorCardsProps {
   corridors: EffectiveCorridor[];
   vehicleMode: VehicleMode;
+  incomplete: boolean;
 }
 
 const SEVERITY_BADGE_CLASSES: Record<Severity, string> = {
@@ -37,7 +43,7 @@ const formatEpoch = (epoch: number) => {
   return formatTimestamp(new Date(epoch).toISOString());
 };
 
-export function CorridorCards({ corridors, vehicleMode }: CorridorCardsProps) {
+export function CorridorCards({ corridors, vehicleMode, incomplete }: CorridorCardsProps) {
   return (
     <section className="space-y-4">
       <div>
@@ -49,20 +55,24 @@ export function CorridorCards({ corridors, vehicleMode }: CorridorCardsProps) {
         </h2>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={cn("grid gap-4", corridors.length > 1 && "md:grid-cols-2")}>
         {corridors.map((corridor) => (
           <Card key={corridor.key} className="border-border/60">
             <CardHeader className="space-y-2">
               <CardTitle className="text-lg">{corridor.title}</CardTitle>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Badge
-                  variant="outline"
-                  className={cn("text-[0.65rem]", SEVERITY_BADGE_CLASSES[corridor.severity])}
-                >
-                  {corridor.label}
-                </Badge>
-                <span>{corridor.meaning}</span>
-              </div>
+              {!corridor.hasReports || (incomplete && corridor.severity === "GREEN") ? (
+                <p>Status unknown</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <Badge
+                    variant="outline"
+                    className={cn("text-[0.65rem]", SEVERITY_BADGE_CLASSES[corridor.severity])}
+                  >
+                    {corridor.label}
+                  </Badge>
+                  <span>{corridor.meaning}</span>
+                </div>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -70,7 +80,11 @@ export function CorridorCards({ corridors, vehicleMode }: CorridorCardsProps) {
                   Why?
                 </p>
                 {corridor.reasons.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No active alerts right now.</p>
+                  <p className="text-xs text-muted-foreground">
+                    {!corridor.hasReports || incomplete
+                      ? "Reports incomplete. Check Caltrans."
+                      : "No active restrictions reported."}
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     {corridor.reasons.map((reason, index) => (
@@ -79,11 +93,16 @@ export function CorridorCards({ corridors, vehicleMode }: CorridorCardsProps) {
                         className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                       >
                         <span
-                          className={cn("h-2 w-2 rounded-full", SEVERITY_DOT_CLASSES[reason.severity])}
+                          className={cn(
+                            "h-2 w-2 rounded-full",
+                            SEVERITY_DOT_CLASSES[reason.severity]
+                          )}
                           aria-hidden="true"
                         />
                         <span className="text-foreground">{reason.text}</span>
-                        <span className="text-muted-foreground">• {formatEpoch(reason.updatedAt)}</span>
+                        <span className="text-muted-foreground">
+                          • {formatEpoch(reason.updatedAt)}
+                        </span>
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>

@@ -54,7 +54,7 @@ export function CorridorSafety({
             Should we leave now?
           </h2>
           <p className="text-sm text-muted-foreground">
-            Quick go / caution / don't go readouts for each major corridor.
+            Quick go / caution / do not go readouts for each major corridor.
           </p>
         </div>
         {isRefreshing ? (

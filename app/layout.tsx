@@ -7,7 +7,7 @@ import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { getSiteUrl } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import "./globals.css";
-import "maplibre-gl/dist/maplibre-gl.css";
+import "leaflet/dist/leaflet.css";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -45,7 +45,7 @@ export default function RootLayout({
       <body className={cn("min-h-screen bg-background text-foreground", plexSans.className)}>
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-9EZFQCP5X1"
-          strategy="afterInteractive"
+          strategy="lazyOnload"
         />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
@@ -55,7 +55,7 @@ export default function RootLayout({
             gtag('config', 'G-9EZFQCP5X1');
           `}
         </Script>
-        <Script id="hotjar" strategy="afterInteractive">
+        <Script id="hotjar" strategy="lazyOnload">
           {`
             (function(h,o,t,j,a,r){
                 h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};

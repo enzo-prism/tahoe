@@ -65,7 +65,7 @@ export function UnmappedAlertsPanel({
     >
       <AlertTitle className="text-sm">⚠️ Alerts not shown on map</AlertTitle>
       <AlertDescription className="space-y-3 text-xs text-muted-foreground">
-        <p>These corridor alerts don't include coordinates, so they can't be placed on the map.</p>
+        <p>These corridor alerts do not include coordinates, so they cannot be placed on the map.</p>
         <Separator className="bg-border/60" />
         <div className="space-y-2">
           {previewAlerts.map((alert) => {

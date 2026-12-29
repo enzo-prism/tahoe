@@ -1,25 +1,6 @@
-# Roadmap
+# Measurement backlog
 
-## Phase 0: Discovery
-
-- Validate problem statement and target users.
-- Align on success criteria and constraints.
-- Capture initial architecture direction.
-
-## Phase 1: Foundations
-
-- Implement core scaffolding and critical paths.
-- Establish CI/CD and baseline observability.
-- Produce an MVP aligned with success criteria.
-
-## Phase 2: Expansion
-
-- Harden performance and reliability.
-- Add missing features based on user feedback.
-- Document operational runbooks.
-
-## Phase 3: Maturity
-
-- Optimize costs and scalability.
-- Address long-term technical debt.
-- Formalize SLAs and support processes.
+- Compare mobile field data and first-report timing across quiet periods and storm traffic. Separate CDN hits from cold district requests.
+- Review MapTiler request volume and tile transfer after the renderer change.
+- Compare Search Console indexing, impressions and clicks for the eight canonical URLs after recrawling. Separate vehicle and highway queries where volume permits.
+- Evaluate checkpoint grouping for overlapping markers. Preserve access to both directions and all truck advisories.

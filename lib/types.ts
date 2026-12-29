@@ -102,6 +102,7 @@ export interface CorridorSummary {
 export type DecisionSummary = Omit<CorridorSummary, "key">;
 
 export interface ChainControlResponse {
+  missingDistricts: string[];
   updatedAt: string;
   points: ChainControlPoint[];
 }

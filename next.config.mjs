@@ -1,21 +1,4 @@
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  reactStrictMode: true,
-  webpack: (config) => {
-    config.resolve.alias = {
-      ...(config.resolve.alias ?? {}),
-      "@radix-ui/react-use-layout-effect": path.join(
-        __dirname,
-        "node_modules/@radix-ui/react-use-layout-effect"
-      )
-    };
-    return config;
-  }
-};
+const nextConfig = { reactStrictMode: true, poweredByHeader: false };
 
 export default nextConfig;

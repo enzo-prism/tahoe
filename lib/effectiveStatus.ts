@@ -34,6 +34,7 @@ export type EffectiveCorridor = {
   reasons: EffectiveReason[];
   truckAdvisories: TruckAdvisory[];
   lastUpdatedAt: number;
+  hasReports: boolean;
 };
 
 const CORRIDOR_CONFIG: Record<CorridorKey, { title: string; routes: string[] }> = {
@@ -46,17 +47,17 @@ const CORRIDOR_CONFIG: Record<CorridorKey, { title: string; routes: string[] }> 
 const CORRIDOR_KEYS: CorridorKey[] = ["I80", "US50", "SR88", "CONNECTORS"];
 
 const SEVERITY_LABELS: Record<Severity, string> = {
-  GREEN: "Good to go",
-  YELLOW: "Use caution",
+  GREEN: "No controls reported",
+  YELLOW: "Chain restrictions",
   ORANGE: "Chains required",
-  RED: "Do not go"
+  RED: "Major restriction"
 };
 
 const SEVERITY_MEANINGS: Record<Severity, string> = {
-  GREEN: "You can drive normally.",
+  GREEN: "Check signs for local changes.",
   YELLOW: "Be careful. Bring chains.",
-  ORANGE: "Chains are required for many cars.",
-  RED: "Do not go. The road is closed or held."
+  ORANGE: "Requirements vary by vehicle and checkpoint.",
+  RED: "Check the affected locations and directions before travel."
 };
 
 const SEVERITY_RANK: Record<Severity, number> = {
@@ -66,20 +67,12 @@ const SEVERITY_RANK: Record<Severity, number> = {
   RED: 3
 };
 
-const PASSENGER_CODES = new Set([
-  "R-1",
-  "R-2",
-  "R-3",
-  "RC",
-  "HT",
-  "ESC",
-  "TTA"
-]);
+const PASSENGER_CODES = new Set(["R-1", "R-2", "R-3", "RC", "HT", "ESC", "TTA"]);
 
-const TRUCK_ONLY_CODES = new Set(["TS", "MAX", "MIN", "TRUCK"]);
+const TRUCK_ONLY_CODES = new Set(["TS", "TTSD", "MAX", "MIN", "TRUCK"]);
 
 const STATUS_TEXT: Record<string, string> = {
-  "R-0": "Road open",
+  "R-0": "No chain controls reported",
   "R-1": "Chains required (some cars)",
   "R-2": "Chains required (most cars)",
   "R-3": "Chains required (all vehicles)",
@@ -88,6 +81,7 @@ const STATUS_TEXT: Record<string, string> = {
   ESC: "CHP escorting traffic",
   TTA: "Temporary traffic alert",
   TS: "Truck checkpoint",
+  TTSD: "Single-drive-axle trucks pulling doubles turned back",
   MAX: "Truck chains: maximum required",
   MIN: "Truck chains: minimum required",
   TRUCK: "Truck advisory",
@@ -156,6 +150,7 @@ export function getStatusCode(status?: string | null): string {
   if (/\bTTA\b/.test(raw)) {
     return "TTA";
   }
+  if (raw === "TTSD") return "TTSD";
   if (/\bTS\b/.test(raw)) {
     return "TS";
   }
@@ -237,10 +232,8 @@ const buildLocationLabel = (point: ChainControlPoint) => {
 const buildReasonText = (point: ChainControlPoint, code: string) => {
   const base = getStatusText(code);
   const location = buildLocationLabel(point);
-  const nearby = point.nearbyPlace?.trim()
-    ? ` near ${point.nearbyPlace.trim()}`
-    : "";
-  return `${base} at ${location}${nearby}.`;
+  const nearby = point.nearbyPlace?.trim() ? ` near ${point.nearbyPlace.trim()}` : "";
+  return `${point.route} ${formatDirection(point.direction)} · ${base} at ${location}${nearby}.`;
 };
 
 const buildPointMeta = (point: ChainControlPoint): PointMeta => ({
@@ -286,9 +279,7 @@ const filterStaleGreen = (metas: PointMeta[]) => {
   });
 };
 
-const sortBySeverityAndTime = <T extends { severity: Severity; updatedAt: number }>(
-  items: T[]
-) => {
+const sortBySeverityAndTime = <T extends { severity: Severity; updatedAt: number }>(items: T[]) => {
   return [...items].sort((a, b) => {
     const severityDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
     if (severityDiff !== 0) {
@@ -351,6 +342,7 @@ const summarizeCorridor = (
     meaning: getSeverityMeaning(severity),
     reasons,
     truckAdvisories,
+    hasReports: base.some((meta) => mode === "truck" || !isTruckOnly(meta.code)),
     lastUpdatedAt
   };
 };

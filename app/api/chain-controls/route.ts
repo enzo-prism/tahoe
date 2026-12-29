@@ -1,72 +1,38 @@
-import { unstable_noStore as noStore } from "next/cache";
 import { NextResponse } from "next/server";
 
-import { normalizeFeed } from "@/lib/chainControls";
-import type { CaltransFeed, ChainControlResponse } from "@/lib/types";
+import { filterPointsForRoute, normalizeFeed } from "@/lib/chainControls";
+import type { ChainControlResponse } from "@/lib/types";
 
-export const revalidate = 60;
+const districts = ["3", "10"];
 
-const DISTRICT_FEEDS = [
-  "https://cwwp2.dot.ca.gov/data/d3/cc/ccStatusD03.json",
-  "https://cwwp2.dot.ca.gov/data/d10/cc/ccStatusD10.json"
-];
+async function readDistrict(district: string) {
+  const response = await fetch(
+    `https://cwwp2.dot.ca.gov/data/d${district}/cc/ccStatusD${district.padStart(2, "0")}.json`,
+    { cache: "no-store", signal: AbortSignal.timeout(8000) }
+  );
+  if (!response.ok) throw new Error("Caltrans unavailable");
 
-const FETCH_TIMEOUT_MS = 8000;
-
-async function fetchWithTimeout(
-  url: string,
-  forceFresh: boolean
-): Promise<CaltransFeed> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(url, {
-      ...(forceFresh ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
-      signal: controller.signal
-    });
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch ${url}: ${response.status}`);
-    }
-
-    return (await response.json()) as CaltransFeed;
-  } finally {
-    clearTimeout(timeout);
-  }
+  const points = normalizeFeed(await response.json());
+  if (!points.length) throw new Error("Empty district feed");
+  return points;
 }
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const forceFresh = searchParams.get("fresh") === "1";
-
-  if (forceFresh) {
-    noStore();
-  }
-
-  const results = await Promise.allSettled(
-    DISTRICT_FEEDS.map((url) => fetchWithTimeout(url, forceFresh))
-  );
-
-  const feeds = results
-    .filter((result): result is PromiseFulfilledResult<CaltransFeed> => {
-      return result.status === "fulfilled";
-    })
-    .map((result) => result.value);
-
-  const points = feeds.flatMap((feed) => normalizeFeed(feed));
+  const results = await Promise.allSettled(districts.map(readDistrict));
+  const missingDistricts = districts.filter((_, i) => results[i].status === "rejected");
+  const points = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
   const payload: ChainControlResponse = {
     updatedAt: new Date().toISOString(),
-    points
+    missingDistricts,
+    // Preserve the full public API for existing consumers.
+    points: searchParams.get("scope") === "tahoe" ? filterPointsForRoute(points, "All") : points
   };
 
-  const headers = forceFresh
-    ? { "Cache-Control": "no-store" }
-    : { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" };
-
-  if (feeds.length === 0) {
-    return NextResponse.json(payload, { status: 502, headers });
-  }
-
-  return NextResponse.json(payload, { headers });
+  // One shared cache, with no stale upstream layer and no caching of failures.
+  const bypass = searchParams.get("fresh") === "1" || missingDistricts.length > 0;
+  return NextResponse.json(payload, {
+    status: points.length ? 200 : 502,
+    headers: { "Cache-Control": bypass ? "no-store" : "public, max-age=0, s-maxage=45" }
+  });
 }

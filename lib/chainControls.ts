@@ -15,15 +15,7 @@ const TIME_ZONE = "America/Los_Angeles";
 const HOLD_KEYWORDS = ["ESC", "HT", "TS", "TTA", "HOLD", "ESCORT", "CLOSED", "CLOSURE"];
 const INFO_KEYWORDS = ["MIN", "MAX"];
 
-const ROUTES_ALL = new Set([
-  "I-80",
-  "US-50",
-  "SR-88",
-  "SR-89",
-  "SR-28",
-  "CA-28",
-  "SR-267"
-]);
+const ROUTES_ALL = new Set(["I-80", "US-50", "SR-88", "SR-89", "SR-28", "CA-28", "SR-267"]);
 
 const CORRIDOR_DEFINITIONS: Record<
   CorridorKey,
@@ -51,17 +43,12 @@ const CORRIDOR_DEFINITIONS: Record<
   }
 };
 
-export const CORRIDOR_ORDER: CorridorKey[] = [
-  "I80",
-  "US50",
-  "SR88",
-  "CONNECTORS"
-];
+export const CORRIDOR_ORDER: CorridorKey[] = ["I80", "US50", "SR88", "CONNECTORS"];
 
 export function getCorridorKeyForRoute(route: string): CorridorKey | null {
-  const entry = (Object.entries(CORRIDOR_DEFINITIONS) as Array<
-    [CorridorKey, { routes: string[] }]
-  >).find(([, definition]) => definition.routes.includes(route));
+  const entry = (
+    Object.entries(CORRIDOR_DEFINITIONS) as Array<[CorridorKey, { routes: string[] }]>
+  ).find(([, definition]) => definition.routes.includes(route));
 
   return entry?.[0] ?? null;
 }
@@ -116,19 +103,19 @@ export const normalizeStatus = (status?: string | null) => {
   return status.toUpperCase().replace(/\s+/g, "");
 };
 
-const getTimeZoneOffset = (date: Date) => {
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-  });
+const zoneFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false
+});
 
-  const parts = formatter.formatToParts(date);
+const getTimeZoneOffset = (date: Date) => {
+  const parts = zoneFormatter.formatToParts(date);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   const hour = Number(values.hour);
   const asUtc = Date.UTC(
@@ -143,7 +130,7 @@ const getTimeZoneOffset = (date: Date) => {
   return asUtc - date.getTime();
 };
 
-export const parseTimestamp = (timestamp?: string | null) => {
+const parseLocalTime = (timestamp: string) => {
   if (!timestamp) {
     return null;
   }
@@ -169,8 +156,22 @@ export const parseTimestamp = (timestamp?: string | null) => {
   }
 
   const utcDate = new Date(Date.UTC(year, month - 1, day, hour, minute, second || 0));
+  if (!Number.isFinite(utcDate.getTime())) return null;
   const offset = getTimeZoneOffset(utcDate);
-  return utcDate.getTime() - offset;
+  const estimated = new Date(utcDate.getTime() - offset);
+  return utcDate.getTime() - getTimeZoneOffset(estimated);
+};
+
+// Many checkpoints share the same record and status times.
+const timestamps = new Map<string, number | null>();
+export const parseTimestamp = (timestamp?: string | null) => {
+  if (!timestamp) return null;
+  const cached = timestamps.get(timestamp);
+  if (cached !== undefined) return cached;
+  const epoch = parseLocalTime(timestamp);
+  if (timestamps.size >= 512) timestamps.clear();
+  timestamps.set(timestamp, epoch);
+  return epoch;
 };
 
 export const getPointUpdatedAt = (point: ChainControlPoint) => {
@@ -184,9 +185,7 @@ export const getPointUpdatedEpoch = (point: ChainControlPoint) => {
 const getMaxSeverity = (points: ChainControlPoint[]) => {
   return points.reduce<CorridorSeverity>((current, point) => {
     const severity = computePointSeverity(point);
-    return CORRIDOR_SEVERITY_RANK[severity] > CORRIDOR_SEVERITY_RANK[current]
-      ? severity
-      : current;
+    return CORRIDOR_SEVERITY_RANK[severity] > CORRIDOR_SEVERITY_RANK[current] ? severity : current;
   }, "GREEN");
 };
 
@@ -195,13 +194,13 @@ export const ROUTE_FILTERS = ["All", "I-80", "US-50", "SR-88"] as const;
 export type RouteFilter = (typeof ROUTE_FILTERS)[number];
 
 export function normalizeFeed(feed: CaltransFeed): ChainControlPoint[] {
-  if (!feed?.data) {
+  if (!Array.isArray(feed?.data)) {
     return [];
   }
 
   return feed.data.flatMap((entry) => {
     const cc = entry?.cc;
-    if (!cc || !cc.location || !cc.statusData) {
+    if (!cc || !cc.location || !cc.statusData || cc.inService === "false") {
       return [];
     }
 
@@ -247,11 +246,7 @@ const computeStatusSeverity = (status?: string | null): CorridorSeverity => {
   if (normalized.startsWith("R-2") || normalized.startsWith("R2")) {
     return "ORANGE";
   }
-  if (
-    normalized.startsWith("R-3") ||
-    normalized.startsWith("R3") ||
-    normalized === "RC"
-  ) {
+  if (normalized.startsWith("R-3") || normalized.startsWith("R3") || normalized === "RC") {
     return "RED";
   }
 
@@ -383,9 +378,7 @@ export function getOverallSeverity(points: ChainControlPoint[]): SeverityLevel {
 
   return points.reduce<SeverityLevel>((current, point) => {
     const pointSeverity = getSeverityForStatus(point.status);
-    return SEVERITY_RANK[pointSeverity] > SEVERITY_RANK[current]
-      ? pointSeverity
-      : current;
+    return SEVERITY_RANK[pointSeverity] > SEVERITY_RANK[current] ? pointSeverity : current;
   }, "good");
 }
 
@@ -441,8 +434,7 @@ export function getUnmappedAlerts(
 export function sortPoints(points: ChainControlPoint[]): ChainControlPoint[] {
   return [...points].sort((a, b) => {
     const severityDiff =
-      SEVERITY_RANK[getSeverityForStatus(b.status)] -
-      SEVERITY_RANK[getSeverityForStatus(a.status)];
+      SEVERITY_RANK[getSeverityForStatus(b.status)] - SEVERITY_RANK[getSeverityForStatus(a.status)];
     if (severityDiff !== 0) {
       return severityDiff;
     }
@@ -471,12 +463,7 @@ export function filterPointsByQuery(
   }
 
   return points.filter((point) => {
-    const haystack = [
-      point.locationName,
-      point.nearbyPlace,
-      point.county,
-      point.route
-    ]
+    const haystack = [point.locationName, point.nearbyPlace, point.county, point.route]
       .join(" ")
       .toLowerCase();
 
@@ -506,6 +493,12 @@ export function getLatestTimestamp(
   return latestValue;
 }
 
+const displayTime = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: TIME_ZONE
+});
+
 export function formatTimestamp(timestamp: string | null): string {
   if (!timestamp) {
     return "Unknown";
@@ -516,11 +509,7 @@ export function formatTimestamp(timestamp: string | null): string {
     return timestamp;
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: TIME_ZONE
-  }).format(new Date(epoch));
+  return displayTime.format(epoch);
 }
 
 const computeSummary = (points: ChainControlPoint[]) => {
@@ -562,8 +551,7 @@ const computeSummary = (points: ChainControlPoint[]) => {
 
   if (activePoints.length === 0) {
     const updatedAt = formatTimestamp(
-      getLatestTimestamp(points, "statusTimestamp") ??
-        getLatestTimestamp(points, "recordTimestamp")
+      getLatestTimestamp(points, "statusTimestamp") ?? getLatestTimestamp(points, "recordTimestamp")
     );
 
     reasons = [
@@ -613,8 +601,7 @@ const computeSummary = (points: ChainControlPoint[]) => {
       };
     })
     .sort((a, b) => {
-      const severityDiff =
-        CORRIDOR_SEVERITY_RANK[b.severity] - CORRIDOR_SEVERITY_RANK[a.severity];
+      const severityDiff = CORRIDOR_SEVERITY_RANK[b.severity] - CORRIDOR_SEVERITY_RANK[a.severity];
       if (severityDiff !== 0) {
         return severityDiff;
       }
