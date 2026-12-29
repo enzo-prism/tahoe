@@ -57,3 +57,74 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* A transparent touch target surrounds each visible map pin. */
+.report-pin {
+  display: grid;
+  place-items: center;
+}
+.report-pin span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 100%;
+  border: 2px solid white;
+  background: #52657c;
+  color: white;
+  font:
+    700 14px/1 system-ui,
+    sans-serif;
+  box-shadow: 0 1px 5px #0a27485c;
+}
+.report-pin span:empty {
+  width: 19px;
+  height: 19px;
+}
+.pin-RED span {
+  background: #be2437;
+}
+.pin-ORANGE span {
+  background: #f98725;
+  color: #351604;
+}
+.pin-YELLOW span {
+  background: #fbd04b;
+  color: #3d2802;
+}
+.pin-GREEN span {
+  background: #047857;
+}
+.mobile-map .leaflet-control-zoom.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+.mobile-map .leaflet-control-attribution {
+  font-size: 10px;
+}
+.mobile-map.preview .leaflet-container {
+  touch-action: pan-y pinch-zoom;
+}
+@media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (pointer: fine) {
+  .mobile-dashboard {
+    display: none;
+  }
+}
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .desktop-dashboard {
+    display: none;
+  }
+  [role="dialog"] > button.absolute {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    right: 8px;
+    top: 8px;
+  }
+  [role="dialog"] > button.absolute svg {
+    width: 21px;
+    height: 21px;
+  }
+}

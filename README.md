@@ -1,6 +1,8 @@
 # Tahoe Chain Control
 
-[Chain Map](https://chain-map.live/) shows Caltrans chain controls for I-80, US-50, SR-88 and Tahoe connectors. Choose Car/SUV or Truck, select a highway, then open a map dot for the direction, status code and original Caltrans notes. Summary lists reports by severity and supports location, route and county searches.
+[Chain Map](https://chain-map.live/) shows Caltrans chain controls for I-80, US-50, SR-88 and Tahoe connectors. Choose Car/SUV or Truck, select a highway, then open a map dot for the direction, status code and original Caltrans notes. On phones, the map and route list share one screen. Pick a highway, then choose Eastbound, Westbound or Both ways. Find a checkpoint searches all routes from the home screen. On desktop, Summary lists reports by severity and supports location, route and county searches.
+
+A number on the phone map counts nearby reports across locations and directions. Its color reflects the most serious report in that group. Tap to inspect each one. The preview allows page scrolling. Open Full map to pan, pinch to zoom or recenter.
 
 A color describes the most serious reported restriction for that corridor and vehicle. A red warning can mean a closure, a hold, an escort or another major restriction. Read the checkpoint notes. Dashed lines indicate approximate corridors. Always check [Caltrans QuickMap](https://quickmap.dot.ca.gov/) and follow posted instructions.
 

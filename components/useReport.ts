@@ -6,6 +6,16 @@ import type { ChainControlResponse } from "@/lib/types";
 
 const INTERVAL = 60_000;
 
+declare global {
+  interface Window {
+    tahoeFirstReport?: {
+      started: number;
+      controller: AbortController;
+      response: Promise<Response | null>;
+    };
+  }
+}
+
 export function useReport() {
   const [report, setReport] = useState<ChainControlResponse | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -16,15 +26,21 @@ export function useReport() {
 
   const refresh = useCallback(async (manual = false) => {
     if (pending.current) return;
-    const controller = new AbortController();
+    const first = window.tahoeFirstReport;
+    delete window.tahoeFirstReport;
+    const reuse = first && !manual && Date.now() - first.started < INTERVAL;
+    if (first && !reuse) first.controller.abort();
+    const controller = reuse ? first.controller : new AbortController();
     pending.current = controller;
     setRefreshing(true);
     const timeout = setTimeout(() => controller.abort(), 14_000);
     try {
-      const response = await fetch(manual ? REPORT_URL + "&fresh=1" : REPORT_URL, {
-        signal: controller.signal
-      });
-      if (!response.ok) throw new Error("Feed unavailable");
+      const response = reuse
+        ? await first.response
+        : await fetch(manual ? REPORT_URL + "&fresh=1" : REPORT_URL, {
+            signal: controller.signal
+          });
+      if (!response?.ok) throw new Error("Feed unavailable");
       const data: ChainControlResponse = await response.json();
       if (!data.points.length) throw new Error("No points");
       if (pending.current !== controller) return;

@@ -1,3 +1,4 @@
+import { groupMarkers, matchingReports } from "../lib/mobileReports";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GET } from "../app/api/chain-controls/route";
@@ -104,4 +105,29 @@ test("all eight static pages have unique titles, descriptions and sitemap canoni
     pages.map((p) => p.alternates?.canonical),
     sitemap().map((s) => s.url)
   );
+});
+
+test("coincident mobile markers keep both directions and the highest priority status", () => {
+  const points = [...truck, ...car, ...road];
+  const groups = groupMarkers(points, "truck", (p) => ({
+    x: p.route === "SR-88" ? 55 : 10,
+    y: 10
+  }));
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].tone, "RED");
+  assert.deepEqual(groups[0].points, [...truck, ...car]);
+  assert.deepEqual(
+    groups.flatMap((g) => g.points),
+    points
+  );
+  const advisory = groupMarkers(truck, "car", () => ({ x: 1, y: 2 }));
+  assert.equal(advisory[0].tone, "TRUCK");
+});
+
+test("checkpoint search matches direction, route and location together", () => {
+  const a = { ...car[0], locationName: "Donner Lake", direction: "East" };
+  const b = { ...a, direction: "West" };
+  assert.deepEqual(matchingReports([a, b], "I80 eastbound Donner"), [a]);
+  assert.deepEqual(matchingReports([a, b], "west R2"), [b]);
+  assert.deepEqual(matchingReports([a, b], "Nevada City"), []);
 });
